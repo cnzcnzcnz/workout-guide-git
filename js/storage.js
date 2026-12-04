@@ -68,28 +68,48 @@ const Storage = {
   },
 };
 
+/**
+ * Checks whether the calendar day has changed since the checklist was last
+ * saved. If it has, clears AppState.checklist and persists the empty object.
+ *
+ * Call this:
+ *   - in initStateFromStorage() (localStorage path)
+ *   - after CloudSync.load() (Firestore path)
+ *   - after onSnapshot fires (real-time listener path)
+ *
+ * Returns true if the checklist was reset.
+ */
+function resetChecklistIfNewDay() {
+  const today    = new Date().toISOString().split('T')[0];
+  const lastDate = Storage.load(Storage.KEYS.LAST_CHECKLIST_DATE, null);
+  if (lastDate && lastDate !== today) {
+    AppState.checklist = {};
+    Storage.save(Storage.KEYS.CHECKLIST, {});
+    AppState.lastChecklistDate = today;
+    Storage.save(Storage.KEYS.LAST_CHECKLIST_DATE, today);
+    return true;
+  }
+  // First ever load (lastDate is null) — record today, no reset needed.
+  AppState.lastChecklistDate = today;
+  Storage.save(Storage.KEYS.LAST_CHECKLIST_DATE, today);
+  return false;
+}
+
 function initStateFromStorage() {
   AppState.localStorageAvailable = Storage.isAvailable();
   if (!AppState.localStorageAvailable) return;
 
   const s = Storage.loadAll();
-  if (s.activePresetId)                                        AppState.activePresetId    = s.activePresetId;
-  if (s.activeTab === "warmup" || s.activeTab === "strength")  AppState.activeTab         = s.activeTab;
-  if (s.checklist && typeof s.checklist === "object")          AppState.checklist         = s.checklist;
-  if (typeof s.weeklyTarget === "number" && s.weeklyTarget >= 1) AppState.weeklyTarget    = s.weeklyTarget;
+  if (s.activePresetId)                                          AppState.activePresetId    = s.activePresetId;
+  if (s.activeTab === "warmup" || s.activeTab === "strength")    AppState.activeTab         = s.activeTab;
+  if (typeof s.weeklyTarget === "number" && s.weeklyTarget >= 1) AppState.weeklyTarget      = s.weeklyTarget;
   if (typeof s.sessionsCompleted === "number" && s.sessionsCompleted >= 0) AppState.sessionsCompleted = s.sessionsCompleted;
-  if (Array.isArray(s.history))                                AppState.history           = s.history;
-  if (Array.isArray(s.customPresets))                          AppState.customPresets     = s.customPresets;
-  if (s.language === "id" || s.language === "en")              AppState.language          = s.language;
+  if (Array.isArray(s.history))                                  AppState.history           = s.history;
+  if (Array.isArray(s.customPresets))                            AppState.customPresets     = s.customPresets;
+  if (s.language === "id" || s.language === "en")                AppState.language          = s.language;
 
-  // Daily checklist auto-reset
-  const today    = new Date().toISOString().split('T')[0];
-  const lastDate = Storage.load(Storage.KEYS.LAST_CHECKLIST_DATE, null);
-  if (lastDate && lastDate !== today) {
-    // Day changed: clear checklist (session count is preserved)
-    AppState.checklist = {};
-    Storage.save(Storage.KEYS.CHECKLIST, {});
-  }
-  AppState.lastChecklistDate = today;
-  Storage.save(Storage.KEYS.LAST_CHECKLIST_DATE, today);
+  // Load checklist first, then immediately check the date.
+  // If the day changed, resetChecklistIfNewDay() discards what we just loaded.
+  if (s.checklist && typeof s.checklist === "object") AppState.checklist = s.checklist;
+  resetChecklistIfNewDay();
 }

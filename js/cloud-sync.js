@@ -92,12 +92,19 @@ const CloudSync = {
       const d = snap.data();
       if (d.activePresetId)                                        AppState.activePresetId    = d.activePresetId;
       if (d.activeTab === "warmup" || d.activeTab === "strength")  AppState.activeTab         = d.activeTab;
-      if (d.checklist && typeof d.checklist === "object")          AppState.checklist         = d.checklist;
       if (typeof d.weeklyTarget === "number" && d.weeklyTarget >= 1) AppState.weeklyTarget    = d.weeklyTarget;
       if (typeof d.sessionsCompleted === "number")                 AppState.sessionsCompleted = d.sessionsCompleted;
       if (Array.isArray(d.history))                                AppState.history           = d.history;
       if (Array.isArray(d.customPresets))                          AppState.customPresets     = d.customPresets;
       if (d.language === "id" || d.language === "en")              AppState.language          = d.language;
+      // Load checklist from cloud, then apply the daily reset check.
+      // If the day has changed since the data was saved, resetChecklistIfNewDay()
+      // discards the cloud checklist and writes an empty one back to localStorage.
+      if (d.checklist && typeof d.checklist === "object")          AppState.checklist         = d.checklist;
+      const wasReset = resetChecklistIfNewDay();
+      // If reset, push the empty checklist back to Firestore so other devices
+      // also get the cleared state on their next sync.
+      if (wasReset) CloudSync.save();
     } catch(e) {
       console.warn('[Firestore] load failed:', e);
     }
@@ -116,7 +123,10 @@ const CloudSync = {
       if (Array.isArray(d.history))                                AppState.history           = d.history;
       if (Array.isArray(d.customPresets))                          AppState.customPresets     = d.customPresets;
       if (d.language === "id" || d.language === "en")              AppState.language          = d.language;
+      // Apply daily reset check before accepting the cloud checklist.
       if (d.checklist && typeof d.checklist === "object")          AppState.checklist         = d.checklist;
+      const wasReset = resetChecklistIfNewDay();
+      if (wasReset) CloudSync.save();
       Renderer.renderAll();
     }, (err) => {
       console.warn('[Firestore] listener error:', err);
