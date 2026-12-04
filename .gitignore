@@ -1,4 +1,6 @@
 # Firebase config (berisi API key spesifik project)
+# Untuk local dev: copy firebase-config.example.js → firebase-config.js
+# Di Cloudflare Pages: di-generate otomatis oleh build.sh dari env vars
 firebase-config.js
 
 # Dependencies

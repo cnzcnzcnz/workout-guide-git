@@ -6,3 +6,5 @@
 Dockerfile
 README.md
 *.md
+build.sh
+firebase-config.example.js
